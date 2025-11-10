@@ -1,0 +1,636 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SmartLeave+ | HOD Dashboard</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link rel="stylesheet" href="/public/css/style.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/toastify-js/src/toastify.min.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+</head>
+<body>
+  <nav class="navbar navbar-expand-lg bg-body-tertiary px-3">
+    <a class="navbar-brand" href="/views/hod_dashboard.html">🧾 <span>SmartLeave+</span></a>
+    <div class="ms-auto d-flex gap-2 align-items-center">
+      <div class="notification-bell position-relative me-2" onclick="showNotifications()">
+        <i class="fas fa-bell fa-lg"></i>
+        <span id="notificationBadge" class="notification-badge" style="display: none;">0</span>
+      </div>
+      <a class="btn btn-outline-primary" href="/views/apply_leave.html">
+        <i class="fas fa-plus me-1"></i>Apply Leave
+      </a>
+      <a class="btn btn-outline-secondary" href="/views/view_leaves.html">
+        <i class="fas fa-list me-1"></i>My Leaves
+      </a>
+      <a class="btn btn-outline-secondary" href="/views/view_leaves_hod.html">
+        <i class="fas fa-list me-1"></i>All Leaves
+      </a>
+      <button class="btn btn-outline-danger" onclick="logout()">
+        <i class="fas fa-sign-out-alt me-1"></i>Logout
+      </button>
+      <button id="darkToggle" class="btn btn-outline-dark">🌗</button>
+    </div>
+  </nav>
+
+  <div class="container py-4">
+    <div id="profileSection" class="mb-3"></div>
+    <div class="row g-4 mb-4">
+      <div class="col-md-3">
+        <div class="stats-card fade-in">
+          <h3 id="totalLeaves">0</h3>
+          <p><i class="fas fa-calendar-alt me-2"></i>Total Leaves</p>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="stats-card" style="background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);">
+          <h3 id="pendingLeaves">0</h3>
+          <p><i class="fas fa-clock me-2"></i>Pending</p>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="stats-card" style="background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%);">
+          <h3 id="approvedLeaves">0</h3>
+          <p><i class="fas fa-check-circle me-2"></i>Approved</p>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="stats-card" style="background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);">
+          <h3 id="rejectedLeaves">0</h3>
+          <p><i class="fas fa-times-circle me-2"></i>Rejected</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="row g-4 mb-4">
+      <div class="col-md-12">
+        <div class="card p-3 fade-in">
+          <h6 class="mb-3"><i class="fas fa-chart-line me-2"></i>My Leave Days (Current Month)</h6>
+          <div style="position: relative; height: 250px;">
+            <canvas id="monthlyChart"></canvas>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-12">
+        <div class="card p-3 fade-in">
+          <h6 class="mb-3"><i class="fas fa-users me-2"></i>Student Leave Summary</h6>
+          <p class="text-muted mb-3">Select a student from the dropdown below to view their leave analysis. Click "View Student Analysis" on any pending leave request to see detailed charts and statistics.</p>
+          <div class="mb-3">
+            <select class="form-select" id="studentSelect" style="max-width: 300px;">
+              <option value="">Select Student to View Leave History</option>
+            </select>
+          </div>
+          <div style="position: relative; height: 300px;">
+            <canvas id="studentMonthlyChart"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card p-4 fade-in">
+      <h5 class="mb-4"><i class="fas fa-tasks me-2"></i>Pending Leave Applications</h5>
+      <div id="pendingLeavesList">
+        <div class="text-center py-5">
+          <div class="spinner"></div>
+          <p class="text-muted mt-3">Loading pending leaves...</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Approve/Reject Modal -->
+  <div class="modal fade" id="actionModal" tabindex="-1">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="actionModalTitle">Action on Leave</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <form id="actionForm">
+            <input type="hidden" id="actionLeaveId">
+            <input type="hidden" id="actionType">
+            <div id="leaveInfo" class="mb-3"></div>
+            <div class="mb-3">
+              <label class="form-label">Remarks</label>
+              <textarea class="form-control" id="remarks" rows="3" placeholder="Enter remarks..."></textarea>
+            </div>
+            <div id="rejectionReasonDiv" class="mb-3" style="display: none;">
+              <label class="form-label">Rejection Reason <span class="text-danger">*</span></label>
+              <textarea class="form-control" id="rejectionReason" rows="2" placeholder="Enter rejection reason..." required></textarea>
+            </div>
+            <div class="d-flex gap-2">
+              <button type="submit" class="btn btn-accent flex-grow-1" id="submitActionBtn">Submit</button>
+              <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Student Analysis Modal -->
+  <div class="modal fade" id="studentAnalysisModal" tabindex="-1">
+    <div class="modal-dialog modal-xl">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="studentAnalysisTitle">Student Leave Analysis</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div id="studentAnalysisContent">
+            <div class="text-center py-5">
+              <div class="spinner"></div>
+              <p class="text-muted mt-3">Loading student analysis...</p>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notification Modal -->
+  <div class="modal fade" id="notificationModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Notifications</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body" id="notificationList">
+          <div class="spinner"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="markAllAsRead()">Mark All as Read</button>
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.socket.io/4.8.1/socket.io.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/toastify-js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="/public/js/main.js"></script>
+  <script>
+    const token = localStorage.getItem('token');
+    if (!token) location.href = '/views/login.html';
+
+    let studentMonthlyChart;
+    let myMonthChart;
+    let pendingLeaves = [];
+    let allStats = null;
+    let chartsInitialized = false;
+
+    async function loadProfile() {
+      try {
+        const u = await apiCall('/api/auth/me');
+        const dean = u.deanId?.name ? ` | Dean: ${u.deanId.name}` : '';
+        document.getElementById('profileSection').innerHTML = `
+          <div class="card p-3">
+            <div class="d-flex justify-content-between align-items-center">
+              <div>
+                <h6 class="mb-1">${u.name} <span class="badge bg-secondary text-uppercase">${u.role}</span></h6>
+                <small class="text-muted">${u.email}${dean}</small>
+              </div>
+              <div class="text-muted small">${u.employeeId ? `ID: ${u.employeeId}` : ''}</div>
+            </div>
+          </div>`;
+      } catch (e) {}
+    }
+
+    async function loadDashboard() {
+      try {
+        const [stats, pending] = await Promise.all([
+          apiCall('/api/leave/stats'),
+          apiCall('/api/leave/pending')
+        ]);
+
+        allStats = stats;
+        pendingLeaves = pending;
+        
+        document.getElementById('totalLeaves').textContent = stats.total || 0;
+        document.getElementById('pendingLeaves').textContent = stats.pendingHOD || 0;
+        document.getElementById('approvedLeaves').textContent = stats.approved || 0;
+        document.getElementById('rejectedLeaves').textContent = stats.rejected || 0;
+
+        // Render prediction alerts (if any)
+        renderPredictionAlerts(stats.predictionAlerts || []);
+
+        if (!chartsInitialized) {
+          renderMyMonthDays(stats);
+          initializeStudentChart();
+          chartsInitialized = true;
+        } else {
+          const canvas = document.getElementById('monthlyChart');
+          if (canvas) { canvas.getContext('2d').clearRect(0,0,canvas.width,canvas.height); }
+          renderMyMonthDays(stats);
+        }
+        populateStudentSelect(stats);
+        renderPendingLeaves(pending);
+      } catch (err) {
+        showError(err.message);
+      }
+    }
+
+    function populateStudentSelect(stats) {
+      const select = document.getElementById('studentSelect');
+      if (stats.studentStats && stats.studentStats.length > 0) {
+        select.innerHTML = '<option value="">Select Student to View Leave History</option>' +
+          stats.studentStats.map(s => 
+            `<option value="${s.studentId}">${s.studentName} (${s.totalLeaves} leaves)</option>`
+          ).join('');
+      } else {
+        select.innerHTML = '<option value="">No students found</option>';
+      }
+    }
+
+    function renderPredictionAlerts(alerts) {
+      const container = document.querySelector('.container');
+      const existing = document.getElementById('predictionAlerts');
+      if (existing) existing.remove();
+      if (!alerts || alerts.length === 0) return;
+      const html = `
+        <div id="predictionAlerts" class="row g-4 mb-4">
+          ${alerts.map(a => `
+            <div class="col-md-12">
+              <div class="alert ${a.severity === 'high' ? 'alert-danger' : 'alert-warning'}">
+                ${a.message}
+              </div>
+            </div>
+          `).join('')}
+        </div>`;
+      container.insertAdjacentHTML('afterbegin', html);
+    }
+
+    // Render my monthly leave day timeline
+    function renderMyMonthDays(stats) {
+      const now = new Date();
+      const monthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+      const arr = (stats.monthlyDailyMap && stats.monthlyDailyMap[monthKey]) || Array(new Date(now.getFullYear(), now.getMonth()+1, 0).getDate()).fill(0);
+      const labels = arr.map((_, i) => i + 1);
+      if (myMonthChart) { myMonthChart.destroy(); }
+      myMonthChart = new Chart(document.getElementById('monthlyChart'), {
+        type: 'bar',
+        data: { labels, datasets: [{ label: `${now.toLocaleString('en-US',{month:'short',year:'numeric'})} - Leave Days`, data: arr, backgroundColor: '#8b5cf6', borderRadius: 4 }]},
+        options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } }
+      });
+    }
+
+    function initializeStudentChart() {
+      // Initialize student monthly chart (empty)
+      if (studentMonthlyChart) {
+        studentMonthlyChart.destroy();
+        studentMonthlyChart = null;
+      }
+      studentMonthlyChart = new Chart(document.getElementById('studentMonthlyChart'), {
+        type: 'bar',
+        data: {
+          labels: [],
+          datasets: [{
+            label: 'Leaves',
+            data: [],
+            backgroundColor: '#8b5cf6',
+            borderRadius: 8
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: { 
+            y: { beginAtZero: true, ticks: { stepSize: 1 } }
+          },
+          plugins: {
+            legend: { display: false }
+          },
+          animation: {
+            duration: 0
+          }
+        }
+      });
+    }
+
+    document.getElementById('studentSelect').addEventListener('change', function() {
+      const studentId = this.value;
+      if (!studentId || !allStats || !allStats.studentStats) return;
+
+      const student = allStats.studentStats.find(s => s.studentId === studentId);
+      if (!student) return;
+
+      // Get all leaves for this student
+      const monthlyLeaves = student.monthlyLeaves || {};
+      const sortedMonths = Object.keys(monthlyLeaves).sort();
+      
+      const labels = sortedMonths.map(monthKey => {
+        const [year, month] = monthKey.split('-');
+        const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        return `${monthNames[parseInt(month) - 1]} ${year}`;
+      });
+      const data = sortedMonths.map(monthKey => monthlyLeaves[monthKey]);
+
+      if (studentMonthlyChart) studentMonthlyChart.destroy();
+      studentMonthlyChart = new Chart(document.getElementById('studentMonthlyChart'), {
+        type: 'bar',
+        data: {
+          labels: labels.length > 0 ? labels : ['No Data'],
+          datasets: [{
+            label: `${student.studentName} - Leaves by Month`,
+            data: data.length > 0 ? data : [0],
+            backgroundColor: '#8b5cf6',
+            borderRadius: 8
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: { 
+            y: { beginAtZero: true, ticks: { stepSize: 1 } },
+            x: {
+              title: {
+                display: true,
+                text: 'Month'
+              }
+            }
+          },
+          plugins: {
+            legend: { display: false },
+            title: {
+              display: true,
+              text: `${student.studentName} - Total: ${student.totalLeaves} | Approved: ${student.approved} | Rejected: ${student.rejected} | Pending: ${student.pending}`,
+              position: 'top'
+            }
+          },
+          animation: {
+            duration: 0
+          }
+        }
+      });
+    });
+
+    function renderPendingLeaves(leaves) {
+      const container = document.getElementById('pendingLeavesList');
+      
+      if (leaves.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-5">
+            <i class="fas fa-check-circle fa-3x text-success mb-3"></i>
+            <p class="text-muted">No pending leave applications</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = leaves.map(leave => {
+        const student = leave.studentId;
+        const teacher = leave.classTeacherId;
+        const studentId = student?._id || student?.id || leave.studentId;
+        const studentName = student?.name || 'Unknown';
+        
+        return `
+          <div class="card leave-card pending mb-3 fade-in">
+            <div class="card-body">
+              <div class="d-flex justify-content-between align-items-start">
+                <div class="flex-grow-1">
+                  <h6 class="mb-2">${studentName} - ${leave.leaveType} Leave</h6>
+                  <p class="text-muted mb-2">
+                    <i class="fas fa-calendar me-2"></i>${formatDate(leave.startDate)} - ${formatDate(leave.endDate)}
+                  </p>
+                  <p class="mb-2">${leave.reason}</p>
+                  <div class="d-flex gap-3 text-muted small mb-2">
+                    <span><i class="fas fa-user me-1"></i>Student: ${student?.email || 'N/A'}</span>
+                    <span><i class="fas fa-chalkboard-teacher me-1"></i>Teacher: ${teacher?.name || 'N/A'}</span>
+                    <span><i class="fas fa-percentage me-1"></i>Attendance: ${leave.attendancePercent}%</span>
+                  </div>
+                  ${leave.classTeacherRemarks ? `
+                    <div class="alert alert-info mb-2">
+                      <strong>Teacher Remarks:</strong> ${leave.classTeacherRemarks}
+                    </div>
+                  ` : ''}
+                  ${leave.documentPath ? `
+                    <a href="${leave.documentPath}" target="_blank" class="btn btn-sm btn-outline-primary mb-2">
+                      <i class="fas fa-download me-1"></i>View Document
+                    </a>
+                  ` : ''}
+                  <div class="mt-2">
+                    <button class="btn btn-sm btn-outline-info" onclick="viewStudentAnalysis('${studentId}', '${studentName}')">
+                      <i class="fas fa-chart-line me-1"></i>View Student Analysis
+                    </button>
+                  </div>
+                </div>
+                <div class="d-flex gap-2 flex-column">
+                  <button class="btn btn-success btn-sm" onclick="openActionModal('${leave._id}', 'approve')">
+                    <i class="fas fa-check me-1"></i>Approve
+                  </button>
+                  <button class="btn btn-danger btn-sm" onclick="openActionModal('${leave._id}', 'reject')">
+                    <i class="fas fa-times me-1"></i>Reject
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openActionModal(leaveId, action) {
+      const leave = pendingLeaves.find(l => l._id === leaveId);
+      if (!leave) return;
+
+      document.getElementById('actionLeaveId').value = leaveId;
+      document.getElementById('actionType').value = action;
+      document.getElementById('actionModalTitle').textContent = action === 'approve' ? 'Approve Leave' : 'Reject Leave';
+      document.getElementById('rejectionReasonDiv').style.display = action === 'reject' ? 'block' : 'none';
+      document.getElementById('rejectionReason').required = action === 'reject';
+      document.getElementById('submitActionBtn').textContent = action === 'approve' ? 'Approve Leave' : 'Reject Leave';
+      document.getElementById('submitActionBtn').className = action === 'approve' ? 'btn btn-success flex-grow-1' : 'btn btn-danger flex-grow-1';
+      
+      const student = leave.studentId;
+      const teacher = leave.classTeacherId;
+      document.getElementById('leaveInfo').innerHTML = `
+        <div class="alert alert-info">
+          <strong>Student:</strong> ${student?.name || 'Unknown'}<br>
+          <strong>Teacher:</strong> ${teacher?.name || 'Unknown'}<br>
+          <strong>Leave Type:</strong> ${leave.leaveType}<br>
+          <strong>Dates:</strong> ${formatDate(leave.startDate)} - ${formatDate(leave.endDate)}<br>
+          <strong>Reason:</strong> ${leave.reason}
+          ${leave.classTeacherRemarks ? `<br><strong>Teacher Remarks:</strong> ${leave.classTeacherRemarks}` : ''}
+        </div>
+      `;
+      
+      document.getElementById('remarks').value = '';
+      document.getElementById('rejectionReason').value = '';
+      
+      new bootstrap.Modal(document.getElementById('actionModal')).show();
+    }
+
+    document.getElementById('actionForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const leaveId = document.getElementById('actionLeaveId').value;
+      const action = document.getElementById('actionType').value;
+      const remarks = document.getElementById('remarks').value;
+      const rejectionReason = document.getElementById('rejectionReason').value;
+
+      try {
+        const url = action === 'approve' ? `/api/leave/approve/${leaveId}` : `/api/leave/reject/${leaveId}`;
+        const body = action === 'approve' 
+          ? { remarks } 
+          : { remarks, rejectionReason };
+
+        await apiCall(url, {
+          method: 'PATCH',
+          body: JSON.stringify(body)
+        });
+
+        showSuccess(`Leave ${action === 'approve' ? 'approved' : 'rejected'} successfully`);
+        bootstrap.Modal.getInstance(document.getElementById('actionModal')).hide();
+        loadDashboard();
+      } catch (err) {
+        showError(err.message);
+      }
+    });
+
+    async function showNotifications() {
+      const modal = new bootstrap.Modal(document.getElementById('notificationModal'));
+      modal.show();
+      await loadNotifications();
+    }
+
+    async function loadNotifications() {
+      const listEl = document.getElementById('notificationList');
+      try {
+        const notifications = await apiCall('/api/notifications');
+        if (notifications.length === 0) {
+          listEl.innerHTML = '<p class="text-center text-muted">No notifications</p>';
+          return;
+        }
+        listEl.innerHTML = notifications.map(n => `
+          <div class="card mb-2 ${n.isRead ? '' : 'border-primary'}" data-notification-id="${n._id}" onclick="markNotificationRead('${n._id}')" style="cursor: pointer;">
+            <div class="card-body">
+              <p class="mb-1 ${n.isRead ? 'text-muted' : 'fw-bold'}">${n.message}</p>
+              <small class="text-muted">${new Date(n.createdAt).toLocaleString()}</small>
+            </div>
+          </div>
+        `).join('');
+      } catch (err) {
+        listEl.innerHTML = '<p class="text-danger">Failed to load notifications</p>';
+      }
+    }
+
+    async function markNotificationRead(id) {
+      try {
+        await apiCall(`/api/notifications/${id}/read`, { method: 'PATCH' });
+        // Update the notification in the UI immediately
+        const notificationEl = document.querySelector(`[data-notification-id="${id}"]`);
+        if (notificationEl) {
+          notificationEl.classList.remove('border-primary');
+          const messageEl = notificationEl.querySelector('p');
+          if (messageEl) {
+            messageEl.classList.remove('fw-bold');
+            messageEl.classList.add('text-muted');
+          }
+        }
+        await loadNotifications();
+        await updateNotificationCount();
+      } catch (err) {
+        showError(err.message);
+      }
+    }
+
+    async function markAllAsRead() {
+      try {
+        await apiCall('/api/notifications/read-all', { method: 'PATCH' });
+        await loadNotifications();
+        await updateNotificationCount();
+        showSuccess('All notifications marked as read');
+      } catch (err) {
+        showError(err.message);
+      }
+    }
+
+    async function viewStudentAnalysis(studentId, studentName) {
+      const modal = new bootstrap.Modal(document.getElementById('studentAnalysisModal'));
+      document.getElementById('studentAnalysisTitle').textContent = `${studentName} - Leave Analysis`;
+      const content = document.getElementById('studentAnalysisContent');
+      content.innerHTML = '<div class="text-center py-5"><div class="spinner"></div><p class="text-muted mt-3">Loading...</p></div>';
+      modal.show();
+
+      try {
+        const stats = await apiCall(`/api/leave/student-stats/${studentId}`);
+        
+        content.innerHTML = `
+          <div class="row g-4 mb-4">
+            <div class="col-md-3">
+              <div class="stats-card">
+                <h3>${stats.total || 0}</h3>
+                <p><i class="fas fa-calendar-alt me-2"></i>Total Leaves</p>
+              </div>
+            </div>
+            <div class="col-md-3">
+              <div class="stats-card" style="background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%);">
+                <h3>${stats.approved || 0}</h3>
+                <p><i class="fas fa-check-circle me-2"></i>Approved</p>
+              </div>
+            </div>
+            <div class="col-md-3">
+              <div class="stats-card" style="background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);">
+                <h3>${stats.rejected || 0}</h3>
+                <p><i class="fas fa-times-circle me-2"></i>Rejected</p>
+              </div>
+            </div>
+            <div class="col-md-3">
+              <div class="stats-card" style="background: linear-gradient(135deg, #06b6d4 0%, #0891b2 100%);">
+                <h3>${stats.attendance || 0}%</h3>
+                <p><i class="fas fa-percentage me-2"></i>Avg Attendance</p>
+              </div>
+            </div>
+          </div>
+          <div class="card p-3">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <h6 class="mb-0"><i class="fas fa-chart-line me-2"></i>Leave Days</h6>
+              <div class="btn-group btn-group-sm">
+                <button id="saPrevBtn" class="btn btn-outline-secondary">‹</button>
+                <span id="saMonthLabel" class="px-2 small align-self-center"></span>
+                <button id="saNextBtn" class="btn btn-outline-secondary">›</button>
+              </div>
+            </div>
+            <div style="position: relative; height: 250px;">
+              <canvas id="studentAnalysisDays"></canvas>
+            </div>
+          </div>
+        `;
+
+        // Render month-day timeline with navigation
+        let saMonth = new Date();
+        let saChart;
+        function saDaysInMonth(y,m){return new Date(y,m+1,0).getDate();}
+        function renderSA(){
+          const key = `${saMonth.getFullYear()}-${String(saMonth.getMonth()+1).padStart(2,'0')}`;
+          const arr = (stats.monthlyDailyMap && stats.monthlyDailyMap[key]) || Array(saDaysInMonth(saMonth.getFullYear(), saMonth.getMonth())).fill(0);
+          const labels = arr.map((_,i)=>i+1);
+          const ctx = document.getElementById('studentAnalysisDays');
+          if (!ctx) return;
+          if (saChart) saChart.destroy();
+          saChart = new Chart(ctx, {
+            type: 'bar',
+            data: { labels, datasets: [{ label: `${saMonth.toLocaleString('en-US',{month:'short',year:'numeric'})} - Leave Days`, data: arr, backgroundColor:'#8b5cf6', borderRadius:4 }]},
+            options: { responsive:true, maintainAspectRatio:false, scales:{ y:{ beginAtZero:true, ticks:{ stepSize:1 }}} }
+          });
+          const label = document.getElementById('saMonthLabel'); if (label) label.textContent = saMonth.toLocaleString('en-US',{month:'long',year:'numeric'});
+        }
+        const prevB=document.getElementById('saPrevBtn'); if(prevB) prevB.onclick=()=>{ saMonth.setMonth(saMonth.getMonth()-1); renderSA(); };
+        const nextB=document.getElementById('saNextBtn'); if(nextB) nextB.onclick=()=>{ saMonth.setMonth(saMonth.getMonth()+1); renderSA(); };
+        renderSA();
+      } catch (err) {
+        content.innerHTML = `<div class="alert alert-danger">Failed to load student analysis: ${err.message}</div>`;
+      }
+    }
+
+    loadProfile();
+    loadDashboard();
+  </script>
+</body>
+</html>

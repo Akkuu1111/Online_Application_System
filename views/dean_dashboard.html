@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SmartLeave+ | Dean Dashboard</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link rel="stylesheet" href="/public/css/style.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/toastify-js/src/toastify.min.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+</head>
+<body>
+  <nav class="navbar navbar-expand-lg bg-body-tertiary px-3">
+    <a class="navbar-brand" href="/views/dean_dashboard.html">🧾 <span>SmartLeave+</span></a>
+    <div class="ms-auto d-flex gap-2 align-items-center">
+      <div class="notification-bell position-relative me-2" onclick="showNotifications()">
+        <i class="fas fa-bell fa-lg"></i>
+        <span id="notificationBadge" class="notification-badge" style="display: none;">0</span>
+      </div>
+      <a class="btn btn-outline-secondary" href="/views/view_leaves_dean.html">
+        <i class="fas fa-list me-1"></i>All Leaves
+      </a>
+      <button class="btn btn-outline-danger" onclick="logout()">
+        <i class="fas fa-sign-out-alt me-1"></i>Logout
+      </button>
+      <button id="darkToggle" class="btn btn-outline-dark">🌗</button>
+    </div>
+  </nav>
+
+  <div class="container py-4">
+    <div id="profileSection" class="mb-3"></div>
+
+    <div class="card p-4 fade-in">
+      <h5 class="mb-4"><i class="fas fa-tasks me-2"></i>Pending Leave Applications</h5>
+      <div id="pendingLeavesList">
+        <div class="text-center py-5">
+          <div class="spinner"></div>
+          <p class="text-muted mt-3">Loading pending leaves...</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Approve/Reject Modal -->
+  <div class="modal fade" id="actionModal" tabindex="-1">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="actionModalTitle">Action on Leave</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <form id="actionForm">
+            <input type="hidden" id="actionLeaveId">
+            <input type="hidden" id="actionType">
+            <div id="leaveInfo" class="mb-3"></div>
+            <div class="mb-3">
+              <label class="form-label">Remarks</label>
+              <textarea class="form-control" id="remarks" rows="3" placeholder="Enter remarks..."></textarea>
+            </div>
+            <div id="rejectionReasonDiv" class="mb-3" style="display: none;">
+              <label class="form-label">Rejection Reason <span class="text-danger">*</span></label>
+              <textarea class="form-control" id="rejectionReason" rows="2" placeholder="Enter rejection reason..." required></textarea>
+            </div>
+            <div class="d-flex gap-2">
+              <button type="submit" class="btn btn-accent flex-grow-1" id="submitActionBtn">Submit</button>
+              <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notification Modal -->
+  <div class="modal fade" id="notificationModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Notifications</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body" id="notificationList">
+          <div class="spinner"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="markAllAsRead()">Mark All as Read</button>
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.socket.io/4.8.1/socket.io.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/toastify-js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="/public/js/main.js"></script>
+  <script>
+    const token = localStorage.getItem('token');
+    if (!token) location.href = '/views/login.html';
+
+    let pendingLeaves = [];
+
+    async function loadProfile() {
+      try {
+        const u = await apiCall('/api/auth/me');
+        document.getElementById('profileSection').innerHTML = `
+          <div class="card p-3">
+            <div class="d-flex justify-content-between align-items-center">
+              <div>
+                <h6 class="mb-1">${u.name} <span class="badge bg-secondary text-uppercase">${u.role}</span></h6>
+                <small class="text-muted">${u.email}</small>
+              </div>
+              <div class="text-muted small">${u.employeeId ? `ID: ${u.employeeId}` : ''}</div>
+            </div>
+          </div>`;
+      } catch (e) {}
+    }
+
+    async function loadDashboard() {
+      try {
+        const [stats, pending] = await Promise.all([
+          apiCall('/api/leave/stats'),
+          apiCall('/api/leave/pending')
+        ]);
+
+        pendingLeaves = pending;
+
+        // (Cards removed) Guarded updates if elements exist
+        const setText = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+        setText('totalLeaves', stats.total || 0);
+        setText('pendingLeaves', stats.pendingDean || 0);
+        setText('approvedLeaves', stats.approved || 0);
+        setText('rejectedLeaves', stats.rejected || 0);
+
+        // Render prediction alerts (if any)
+        renderPredictionAlerts(stats.predictionAlerts || []);
+
+        renderPendingLeaves(pending);
+      } catch (err) {
+        showError(err.message);
+      }
+    }
+
+    function renderPredictionAlerts(alerts) {
+      const container = document.querySelector('.container');
+      const existing = document.getElementById('predictionAlerts');
+      if (existing) existing.remove();
+      if (!alerts || alerts.length === 0) return;
+      const html = `
+        <div id=\"predictionAlerts\" class=\"row g-4 mb-4\">
+          ${alerts.map(a => `
+            <div class=\"col-md-12\">
+              <div class=\"alert ${a.severity === 'high' ? 'alert-danger' : 'alert-warning'}\">${a.message}</div>
+            </div>
+          `).join('')}
+        </div>`;
+      container.insertAdjacentHTML('afterbegin', html);
+    }
+
+    function renderPendingLeaves(leaves) {
+      const container = document.getElementById('pendingLeavesList');
+      if (leaves.length === 0) {
+        container.innerHTML = `
+          <div class=\"text-center py-5\">
+            <i class=\"fas fa-check-circle fa-3x text-success mb-3\"></i>
+            <p class=\"text-muted\">No pending leave applications</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = leaves.map(leave => {
+        const applicant = leave.applicantId || {};
+        const applicantName = applicant.name || 'Unknown';
+        const applicantEmail = applicant.email || '';
+        const role = leave.applicantRole || 'employee';
+        const pendingLeaves = leave.pendingLeaves;
+        return `
+          <div class=\"card leave-card pending mb-3 fade-in\">
+            <div class=\"card-body\">
+              <div class=\"d-flex justify-content-between align-items-start\">
+                <div class=\"flex-grow-1\">
+                  <h6 class=\"mb-2\">${applicantName} (${role}) - ${leave.leaveType} Leave</h6>
+                  <p class=\"text-muted mb-2\">
+                    <i class=\"fas fa-calendar me-2\"></i>${formatDate(leave.startDate)} - ${formatDate(leave.endDate)}
+                  </p>
+                  <p class=\"mb-2\">${leave.reason}</p>
+                  <div class=\"d-flex gap-3 text-muted small mb-2\">
+                    <span><i class=\"fas fa-envelope me-1\"></i>${applicantEmail}</span>
+                    ${pendingLeaves !== undefined ? `<span><i class=\"fas fa-hourglass-half me-1\"></i>Pending Leaves: ${pendingLeaves}</span>` : ''}
+                  </div>
+                  ${leave.hodRemarks ? `
+                    <div class=\"alert alert-info mb-2\">
+                      <strong>HOD Remarks:</strong> ${leave.hodRemarks}
+                    </div>
+                  ` : ''}
+                  ${leave.documentPath ? `
+                    <a href=\"${leave.documentPath}\" target=\"_blank\" class=\"btn btn-sm btn-outline-primary mb-2\">
+                      <i class=\"fas fa-download me-1\"></i>View Document
+                    </a>
+                  ` : ''}
+                </div>
+                <div class=\"d-flex gap-2 flex-column\">
+                  <button class=\"btn btn-success btn-sm\" onclick=\"openActionModal('${leave._id}', 'approve')\">
+                    <i class=\"fas fa-check me-1\"></i>Approve
+                  </button>
+                  <button class=\"btn btn-danger btn-sm\" onclick=\"openActionModal('${leave._id}', 'reject')\">
+                    <i class=\"fas fa-times me-1\"></i>Reject
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openActionModal(leaveId, action) {
+      const leave = pendingLeaves.find(l => l._id === leaveId);
+      if (!leave) return;
+      document.getElementById('actionLeaveId').value = leaveId;
+      document.getElementById('actionType').value = action;
+      document.getElementById('actionModalTitle').textContent = action === 'approve' ? 'Approve Leave' : 'Reject Leave';
+      document.getElementById('rejectionReasonDiv').style.display = action === 'reject' ? 'block' : 'none';
+      document.getElementById('rejectionReason').required = action === 'reject';
+      document.getElementById('submitActionBtn').textContent = action === 'approve' ? 'Approve Leave' : 'Reject Leave';
+      document.getElementById('submitActionBtn').className = action === 'approve' ? 'btn btn-success flex-grow-1' : 'btn btn-danger flex-grow-1';
+
+      const applicant = leave.applicantId;
+      document.getElementById('leaveInfo').innerHTML = `
+        <div class=\"alert alert-info\">
+          <strong>Applicant:</strong> ${applicant?.name || 'Unknown'} (${leave.applicantRole || ''})<br>
+          <strong>Leave Type:</strong> ${leave.leaveType}<br>
+          <strong>Dates:</strong> ${formatDate(leave.startDate)} - ${formatDate(leave.endDate)}<br>
+          <strong>Reason:</strong> ${leave.reason}
+        </div>
+      `;
+
+      document.getElementById('remarks').value = '';
+      document.getElementById('rejectionReason').value = '';
+      new bootstrap.Modal(document.getElementById('actionModal')).show();
+    }
+
+    document.getElementById('actionForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const leaveId = document.getElementById('actionLeaveId').value;
+      const action = document.getElementById('actionType').value;
+      const remarks = document.getElementById('remarks').value;
+      const rejectionReason = document.getElementById('rejectionReason').value;
+
+      try {
+        const url = action === 'approve' ? `/api/leave/approve/${leaveId}` : `/api/leave/reject/${leaveId}`;
+        const body = action === 'approve' ? { remarks } : { remarks, rejectionReason };
+        await apiCall(url, { method: 'PATCH', body: JSON.stringify(body) });
+        showSuccess(`Leave ${action === 'approve' ? 'approved' : 'rejected'} successfully`);
+        bootstrap.Modal.getInstance(document.getElementById('actionModal')).hide();
+        loadDashboard();
+      } catch (err) {
+        showError(err.message);
+      }
+    });
+
+    async function showNotifications() {
+      const modal = new bootstrap.Modal(document.getElementById('notificationModal'));
+      modal.show();
+      await loadNotifications();
+    }
+
+    async function loadNotifications() {
+      const listEl = document.getElementById('notificationList');
+      try {
+        const notifications = await apiCall('/api/notifications');
+        if (notifications.length === 0) {
+          listEl.innerHTML = '<p class="text-center text-muted">No notifications</p>';
+          return;
+        }
+        listEl.innerHTML = notifications.map(n => `
+          <div class="card mb-2 ${n.isRead ? '' : 'border-primary'}" data-notification-id="${n._id}" onclick="markNotificationRead('${n._id}')" style="cursor: pointer;">
+            <div class="card-body">
+              <p class="mb-1 ${n.isRead ? 'text-muted' : 'fw-bold'}">${n.message}</p>
+              <small class="text-muted">${new Date(n.createdAt).toLocaleString()}</small>
+            </div>
+          </div>
+        `).join('');
+      } catch (err) {
+        listEl.innerHTML = '<p class="text-danger">Failed to load notifications</p>';
+      }
+    }
+
+    async function markNotificationRead(id) {
+      try {
+        await apiCall(`/api/notifications/${id}/read`, { method: 'PATCH' });
+        await loadNotifications();
+        await updateNotificationCount();
+      } catch (err) {
+        showError(err.message);
+      }
+    }
+
+    async function markAllAsRead() {
+      try {
+        await apiCall('/api/notifications/read-all', { method: 'PATCH' });
+        await loadNotifications();
+        await updateNotificationCount();
+        showSuccess('All notifications marked as read');
+      } catch (err) {
+        showError(err.message);
+      }
+    }
+
+    loadProfile();
+    loadDashboard();
+  </script>
+</body>
+</html>

@@ -1,0 +1,887 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SmartLeave+ | Admin Dashboard</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link rel="stylesheet" href="/public/css/style.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/toastify-js/src/toastify.min.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+</head>
+<body>
+  <nav class="navbar navbar-expand-lg bg-body-tertiary px-3">
+    <a class="navbar-brand" href="/views/admin_dashboard.html">🧾 <span>SmartLeave+</span></a>
+    <div class="ms-auto d-flex gap-2 align-items-center">
+      <div class="notification-bell position-relative me-2" onclick="showNotifications()">
+        <i class="fas fa-bell fa-lg"></i>
+        <span id="notificationBadge" class="notification-badge" style="display: none;">0</span>
+      </div>
+      <button class="btn btn-outline-danger" onclick="logout()">
+        <i class="fas fa-sign-out-alt me-1"></i>Logout
+      </button>
+      <button id="darkToggle" class="btn btn-outline-dark">🌗</button>
+    </div>
+  </nav>
+
+  <div class="container py-4">
+    <div id="profileSection" class="mb-3"></div>
+    <!-- Stats Cards -->
+    <div class="row g-4 mb-4">
+      <div class="col-md-3">
+        <div class="stats-card fade-in">
+          <h3 id="totalUsers">0</h3>
+          <p><i class="fas fa-users me-2"></i>Total Users</p>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="stats-card" style="background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);">
+          <h3 id="totalStudents">0</h3>
+          <p><i class="fas fa-user-graduate me-2"></i>Students</p>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="stats-card" style="background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%);">
+          <h3 id="totalLeaves">0</h3>
+          <p><i class="fas fa-calendar-alt me-2"></i>Total Leaves</p>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="stats-card" style="background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%);">
+          <h3 id="approvedLeaves">0</h3>
+          <p><i class="fas fa-check-circle me-2"></i>Approved</p>
+        </div>
+      </div>
+    </div>
+
+
+    <!-- Create User Section -->
+    <div class="card p-4 mb-4 fade-in">
+      <div class="d-flex justify-content-between align-items-center mb-4">
+        <h5 class="mb-0"><i class="fas fa-user-plus me-2"></i>Create New User</h5>
+        <div class="alert alert-info mb-0 py-2 px-3" style="font-size: 0.875rem;">
+          <i class="fas fa-info-circle me-2"></i>
+          <strong>Tip:</strong> When creating a student, you must select a Class Teacher and HOD. 
+          Create teachers and HODs first if they don't exist.
+        </div>
+      </div>
+      <form id="createUserForm">
+        <div class="row g-3">
+          <div class="col-md-4">
+            <label class="form-label">Name <span class="text-danger">*</span></label>
+            <input class="form-control" name="name" placeholder="Full Name" required />
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Email <span class="text-danger">*</span></label>
+            <input class="form-control" name="email" type="email" placeholder="email@example.com" required />
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Password <span class="text-danger">*</span></label>
+            <input class="form-control" name="password" type="password" placeholder="Minimum 6 characters" required minlength="6" />
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Role <span class="text-danger">*</span></label>
+            <select class="form-select" name="role" id="roleSelect" required>
+              <option value="">Select Role</option>
+              <option value="student">Student</option>
+              <option value="teacher">Teacher</option>
+              <option value="employee">Employee</option>
+              <option value="hod">HOD</option>
+              <option value="dean">Dean</option>
+              <option value="admin">Admin</option>
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Gender</label>
+            <select class="form-select" name="gender" id="genderSelect">
+              <option value="">Select Gender</option>
+              <option value="Male">Male</option>
+              <option value="Female">Female</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <div class="col-md-4" id="rollNoDiv" style="display: none;">
+            <label class="form-label">Roll No</label>
+            <input class="form-control" name="rollNo" placeholder="Student Roll Number" />
+            <small class="text-muted">Roll number for students</small>
+          </div>
+          <div class="col-md-4" id="employeeIdDiv" style="display: none;">
+            <label class="form-label" id="employeeIdLabel">Staff ID</label>
+            <input class="form-control" name="employeeId" id="employeeIdInput" placeholder="Enter ID" />
+            <small class="text-muted">Provide official ID for staff (Teacher/HOD/Dean/Employee)</small>
+          </div>
+          <div class="col-md-4" id="classTeacherDiv" style="display: none;">
+            <label class="form-label">Class Teacher <span class="text-danger">*</span></label>
+            <select class="form-select" name="classTeacherId" id="classTeacherSelect" required>
+              <option value="">Select Teacher</option>
+            </select>
+            <small class="text-muted">Select which teacher will handle this student's leaves</small>
+          </div>
+          <div class="col-md-4" id="hodDiv" style="display: none;">
+            <label class="form-label">HOD <span class="text-danger">*</span></label>
+            <select class="form-select" name="hodId" id="hodSelect" required>
+              <option value="">Select HOD</option>
+            </select>
+            <small class="text-muted">Select which HOD will approve leaves</small>
+          </div>
+          <div class="col-md-4" id="deanDiv" style="display: none;">
+            <label class="form-label">Dean <span class="text-danger">*</span></label>
+            <select class="form-select" name="deanId" id="deanSelect" required>
+              <option value="">Select Dean</option>
+            </select>
+            <small class="text-muted">Select which Dean will approve teacher/employee leaves</small>
+          </div>
+        </div>
+        <div class="row mt-3">
+          <div class="col-12">
+            <button class="btn btn-accent" type="submit">
+              <i class="fas fa-plus me-1"></i>Create User
+            </button>
+            <button type="reset" class="btn btn-outline-secondary ms-2" onclick="resetForm()">
+              <i class="fas fa-redo me-1"></i>Reset
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+
+    <!-- Users Table -->
+    <div class="card p-4 fade-in">
+      <div class="d-flex justify-content-between align-items-center mb-4">
+        <h5 class="mb-0"><i class="fas fa-users me-2"></i>User Management</h5>
+        <div class="d-flex gap-2">
+          <select class="form-select" id="userRoleFilter" style="width: auto;">
+            <option value="">All Roles</option>
+            <option value="student">Students</option>
+            <option value="teacher">Teachers</option>
+            <option value="employee">Employees</option>
+            <option value="hod">HODs</option>
+            <option value="dean">Deans</option>
+            <option value="admin">Admins</option>
+          </select>
+          <input type="text" class="form-control" id="userSearch" placeholder="Search users..." style="width: 200px;">
+        </div>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Email</th>
+              <th>Role</th>
+              <th>Gender</th>
+              <th>Roll No/EID</th>
+              <th>Class Teacher</th>
+              <th>HOD</th>
+              <th>Dean</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="usersTableBody">
+            <tr>
+              <td colspan="10" class="text-center">
+                <div class="spinner"></div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit User Modal -->
+  <div class="modal fade" id="editUserModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Edit User</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <form id="editUserForm">
+            <input type="hidden" id="editUserId">
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label class="form-label">Name <span class="text-danger">*</span></label>
+                <input class="form-control" id="editName" required />
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Email <span class="text-danger">*</span></label>
+                <input class="form-control" id="editEmail" type="email" required />
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Role <span class="text-danger">*</span></label>
+                <select class="form-select" id="editRole" required>
+                  <option value="student">Student</option>
+                  <option value="teacher">Teacher</option>
+                  <option value="employee">Employee</option>
+                  <option value="hod">HOD</option>
+                  <option value="dean">Dean</option>
+                  <option value="admin">Admin</option>
+                </select>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Gender</label>
+                <select class="form-select" id="editGender">
+                  <option value="">Select Gender</option>
+                  <option value="Male">Male</option>
+                  <option value="Female">Female</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+              <div class="col-md-6" id="editRollNoDiv" style="display: none;">
+                <label class="form-label">Roll No</label>
+                <input class="form-control" id="editRollNo" placeholder="Student Roll Number" />
+              </div>
+          <div class="col-md-6" id="editEmployeeIdDiv" style="display: none;">
+                <label class="form-label" id="editEmployeeIdLabel">Staff ID</label>
+                <input class="form-control" id="editEmployeeId" placeholder="Enter ID" />
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Status</label>
+                <select class="form-select" id="editActive">
+                  <option value="true">Active</option>
+                  <option value="false">Inactive</option>
+                </select>
+              </div>
+              <div class="col-md-6" id="editClassTeacherDiv" style="display: none;">
+                <label class="form-label">Class Teacher</label>
+                <select class="form-select" id="editClassTeacherSelect">
+                  <option value="">Select Teacher</option>
+                </select>
+                <small class="text-muted">Select which teacher will handle this student's leaves</small>
+              </div>
+              <div class="col-md-6" id="editHodDiv" style="display: none;">
+                <label class="form-label">HOD</label>
+                <select class="form-select" id="editHodSelect">
+                  <option value="">Select HOD</option>
+                </select>
+                <small class="text-muted">Select which HOD will approve leaves</small>
+              </div>
+              <div class="col-md-6" id="editDeanDiv" style="display: none;">
+                <label class="form-label">Dean</label>
+                <select class="form-select" id="editDeanSelect">
+                  <option value="">Select Dean</option>
+                </select>
+                <small class="text-muted">Select which Dean will approve teacher/employee leaves</small>
+              </div>
+            </div>
+            <div class="d-flex gap-2 mt-4">
+              <button type="submit" class="btn btn-accent flex-grow-1">
+                <i class="fas fa-save me-1"></i>Update User
+              </button>
+              <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notification Modal -->
+  <div class="modal fade" id="notificationModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Notifications</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body" id="notificationList">
+          <div class="spinner"></div>
+      </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="markAllAsRead()">Mark All as Read</button>
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.socket.io/4.8.1/socket.io.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/toastify-js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="/public/js/main.js"></script>
+  <script>
+    const token = localStorage.getItem('token');
+    if (!token) location.href = '/views/login.html';
+
+    let allUsers = [];
+    let teachers = [];
+    let hods = [];
+    let deans = [];
+
+    async function loadProfile() {
+      try {
+        const u = await apiCall('/api/auth/me');
+        document.getElementById('profileSection').innerHTML = `
+          <div class="card p-3">
+            <div class="d-flex justify-content-between align-items-center">
+              <div>
+                <h6 class="mb-1">${u.name} <span class="badge bg-secondary text-uppercase">${u.role}</span></h6>
+                <small class="text-muted">${u.email}</small>
+              </div>
+            </div>
+          </div>`;
+      } catch (e) {}
+    }
+
+    async function loadDashboard() {
+      try {
+        const [stats, users] = await Promise.all([
+          apiCall('/api/admin/stats'),
+          apiCall('/api/admin/users')
+        ]);
+
+        allUsers = users;
+        teachers = users.filter(u => u.role === 'teacher');
+        hods = users.filter(u => u.role === 'hod');
+        deans = users.filter(u => u.role === 'dean');
+
+        // Update stats
+        document.getElementById('totalUsers').textContent = stats.users.total || 0;
+        document.getElementById('totalStudents').textContent = stats.users.students || 0;
+        document.getElementById('totalLeaves').textContent = stats.leaves.total || 0;
+        document.getElementById('approvedLeaves').textContent = stats.leaves.approved || 0;
+
+        renderUsers(users);
+        populateSelects();
+      } catch (err) {
+        showError(err.message);
+      }
+    }
+
+    function populateSelects() {
+      const teacherSelect = document.getElementById('classTeacherSelect');
+      const hodSelect = document.getElementById('hodSelect');
+      const deanSelect = document.getElementById('deanSelect');
+      const editTeacherSelect = document.getElementById('editClassTeacherSelect');
+      const editHodSelect = document.getElementById('editHodSelect');
+      const editDeanSelect = document.getElementById('editDeanSelect');
+      
+      if (teacherSelect) {
+        if (teachers.length === 0) {
+          teacherSelect.innerHTML = '<option value="">No teachers available - Create a teacher first</option>';
+          teacherSelect.disabled = true;
+        } else {
+          teacherSelect.innerHTML = '<option value="">Select Teacher</option>' + 
+            teachers.map(t => `<option value="${t._id}">${t.name} (${t.email})</option>`).join('');
+          teacherSelect.disabled = false;
+        }
+      }
+      
+      if (hodSelect) {
+        if (hods.length === 0) {
+          hodSelect.innerHTML = '<option value="">No HODs available - Create an HOD first</option>';
+          hodSelect.disabled = true;
+        } else {
+          hodSelect.innerHTML = '<option value="">Select HOD</option>' + 
+            hods.map(h => `<option value="${h._id}">${h.name} (${h.email})</option>`).join('');
+          hodSelect.disabled = false;
+        }
+      }
+
+      if (editTeacherSelect) {
+        if (teachers.length === 0) {
+          editTeacherSelect.innerHTML = '<option value="">No teachers available - Create a teacher first</option>';
+          editTeacherSelect.disabled = true;
+        } else {
+          editTeacherSelect.innerHTML = '<option value="">Select Teacher</option>' + 
+            teachers.map(t => `<option value="${t._id}">${t.name} (${t.email})</option>`).join('');
+          editTeacherSelect.disabled = false;
+        }
+      }
+
+      if (editHodSelect) {
+        if (hods.length === 0) {
+          editHodSelect.innerHTML = '<option value="">No HODs available - Create an HOD first</option>';
+          editHodSelect.disabled = true;
+        } else {
+          editHodSelect.innerHTML = '<option value="">Select HOD</option>' + 
+            hods.map(h => `<option value="${h._id}">${h.name} (${h.email})</option>`).join('');
+          editHodSelect.disabled = false;
+        }
+      }
+
+      if (deanSelect) {
+        if (deans.length === 0) {
+          deanSelect.innerHTML = '<option value="">No Deans available - Create a Dean first</option>';
+          deanSelect.disabled = true;
+        } else {
+          deanSelect.innerHTML = '<option value="">Select Dean</option>' + 
+            deans.map(d => `<option value="${d._id}">${d.name} (${d.email})</option>`).join('');
+          deanSelect.disabled = false;
+        }
+      }
+
+      if (editDeanSelect) {
+        if (deans.length === 0) {
+          editDeanSelect.innerHTML = '<option value="">No Deans available - Create a Dean first</option>';
+          editDeanSelect.disabled = true;
+        } else {
+          editDeanSelect.innerHTML = '<option value="">Select Dean</option>' + 
+            deans.map(d => `<option value="${d._id}">${d.name} (${d.email})</option>`).join('');
+          editDeanSelect.disabled = false;
+        }
+      }
+    }
+
+    function resetForm() {
+      document.getElementById('createUserForm').reset();
+      document.getElementById('classTeacherDiv').style.display = 'none';
+      document.getElementById('hodDiv').style.display = 'none';
+      document.getElementById('deanDiv').style.display = 'none';
+      document.getElementById('rollNoDiv').style.display = 'none';
+      document.getElementById('employeeIdDiv').style.display = 'none';
+      const classTeacherSelect = document.getElementById('classTeacherSelect');
+      const hodSelect = document.getElementById('hodSelect');
+      const deanSelect = document.getElementById('deanSelect');
+      if (classTeacherSelect) classTeacherSelect.required = false;
+      if (hodSelect) hodSelect.required = false;
+      if (deanSelect) deanSelect.required = false;
+      if (classTeacherSelect) classTeacherSelect.value = '';
+      if (hodSelect) hodSelect.value = '';
+      if (deanSelect) deanSelect.value = '';
+    }
+
+    document.getElementById('roleSelect').addEventListener('change', (e) => {
+      const role = e.target.value;
+      // Ensure selects are populated
+      populateSelects();
+      const classTeacherDiv = document.getElementById('classTeacherDiv');
+      const hodDiv = document.getElementById('hodDiv');
+      const deanDiv = document.getElementById('deanDiv');
+      const rollNoDiv = document.getElementById('rollNoDiv');
+      const employeeIdDiv = document.getElementById('employeeIdDiv');
+      const classTeacherSelect = document.getElementById('classTeacherSelect');
+      const hodSelect = document.getElementById('hodSelect');
+      const deanSelect = document.getElementById('deanSelect');
+      
+      // Reset all
+      classTeacherDiv.style.display = 'none';
+      hodDiv.style.display = 'none';
+      deanDiv.style.display = 'none';
+      rollNoDiv.style.display = 'none';
+      employeeIdDiv.style.display = 'none';
+      if (document.getElementById('employeeIdInput')) document.getElementById('employeeIdInput').required = false;
+      if (classTeacherSelect) {
+        classTeacherSelect.required = false;
+        classTeacherSelect.value = '';
+      }
+      if (hodSelect) {
+        hodSelect.required = false;
+        hodSelect.value = '';
+      }
+      if (deanSelect) {
+        deanSelect.required = false;
+        deanSelect.value = '';
+      }
+      
+      if (role === 'student') {
+        classTeacherDiv.style.display = 'block';
+        hodDiv.style.display = 'block';
+        rollNoDiv.style.display = 'block';
+        if (classTeacherSelect) classTeacherSelect.required = true;
+        if (hodSelect) hodSelect.required = true;
+      } else if (role === 'teacher') {
+        deanDiv.style.display = 'block';
+        employeeIdDiv.style.display = 'block';
+        if (deanSelect) deanSelect.required = true;
+        if (document.getElementById('employeeIdLabel')) document.getElementById('employeeIdLabel').textContent = 'Teacher ID';
+        const empInput = document.getElementById('employeeIdInput'); if (empInput) empInput.required = true;
+      } else if (role === 'employee') {
+        deanDiv.style.display = 'block';
+        employeeIdDiv.style.display = 'block';
+        if (deanSelect) deanSelect.required = true;
+        if (document.getElementById('employeeIdLabel')) document.getElementById('employeeIdLabel').textContent = 'Employee ID';
+        const empInput = document.getElementById('employeeIdInput'); if (empInput) empInput.required = true;
+      } else if (role === 'hod') {
+        deanDiv.style.display = 'block';
+        employeeIdDiv.style.display = 'block';
+        if (deanSelect) deanSelect.required = true;
+        if (document.getElementById('employeeIdLabel')) document.getElementById('employeeIdLabel').textContent = 'HOD ID';
+        const empInput = document.getElementById('employeeIdInput'); if (empInput) empInput.required = true;
+      } else if (role === 'dean') {
+        employeeIdDiv.style.display = 'block';
+        if (document.getElementById('employeeIdLabel')) document.getElementById('employeeIdLabel').textContent = 'Dean ID';
+        const empInput = document.getElementById('employeeIdInput'); if (empInput) empInput.required = true;
+      }
+    });
+
+    document.getElementById('createUserForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const submitBtn = e.target.querySelector('button[type="submit"]');
+      const originalText = submitBtn.innerHTML;
+      
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Creating...';
+      
+      try {
+        // Ensure hidden required fields don't block submission
+        const classTeacherDiv = document.getElementById('classTeacherDiv');
+        const hodDiv = document.getElementById('hodDiv');
+        const deanDiv = document.getElementById('deanDiv');
+        const classTeacherSelect = document.getElementById('classTeacherSelect');
+        const hodSelect = document.getElementById('hodSelect');
+        const deanSelect = document.getElementById('deanSelect');
+        if (classTeacherDiv && classTeacherDiv.style.display === 'none' && classTeacherSelect) classTeacherSelect.required = false;
+        if (hodDiv && hodDiv.style.display === 'none' && hodSelect) hodSelect.required = false;
+        if (deanDiv && deanDiv.style.display === 'none' && deanSelect) deanSelect.required = false;
+
+        const formData = new FormData(e.target);
+        const data = Object.fromEntries(formData.entries());
+        
+        // Clean up empty values
+        if (!data.classTeacherId || data.classTeacherId === '') delete data.classTeacherId;
+        if (!data.hodId || data.hodId === '') delete data.hodId;
+        if (!data.deanId || data.deanId === '') delete data.deanId;
+
+        // Validate student has teacher and HOD
+        if (data.role === 'student') {
+          if (!data.classTeacherId) {
+            throw new Error('Please select a Class Teacher for the student');
+          }
+          if (!data.hodId) {
+            throw new Error('Please select an HOD for the student');
+          }
+        }
+
+        await apiCall('/api/admin/create-user', {
+          method: 'POST',
+          body: JSON.stringify(data)
+        });
+        
+        showSuccess('User created successfully!');
+        e.target.reset();
+        resetForm();
+        loadDashboard();
+      } catch (err) {
+        showError(err.message || 'Failed to create user');
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = originalText;
+      }
+    });
+
+    function renderUsers(users) {
+      const tbody = document.getElementById('usersTableBody');
+      
+      if (users.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="10" class="text-center text-muted">No users found</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = users.map(user => `
+        <tr>
+          <td>${user.name}</td>
+          <td>${user.email}</td>
+          <td><span class="badge bg-primary">${user.role}</span></td>
+          <td>${user.gender || '<span class="text-muted">-</span>'}</td>
+          <td>${user.rollNo || user.employeeId || '<span class="text-muted">-</span>'}</td>
+          <td>
+            ${user.classTeacherId?.name || '<span class="text-muted">Not Linked</span>'}
+            ${user.role === 'student' && !user.classTeacherId ? 
+              `<button class="btn btn-sm btn-link p-0 ms-2" onclick="linkStudent('${user._id}','teacher')" title="Link Teacher"><i class="fas fa-link text-primary"></i></button>` : ''}
+          </td>
+          <td>
+            ${user.hodId?.name || '<span class="text-muted">Not Linked</span>'}
+            ${(user.role === 'student') && !user.hodId ? 
+              `<button class="btn btn-sm btn-link p-0 ms-2" onclick="linkStudent('${user._id}','hod')" title="Link HOD"><i class="fas fa-link text-primary"></i></button>` : ''}
+          </td>
+          <td>
+            ${user.deanId?.name || '<span class="text-muted">Not Linked</span>'}
+            ${(user.role === 'teacher' || user.role === 'employee' || user.role === 'hod') && !user.deanId ? 
+              `<button class="btn btn-sm btn-link p-0 ms-2" onclick="linkStudent('${user._id}','dean')" title="Link Dean"><i class="fas fa-link text-primary"></i></button>` : ''}
+          </td>
+          <td>
+            <span class="badge ${user.active ? 'bg-success' : 'bg-danger'}">
+              ${user.active ? 'Active' : 'Inactive'}
+            </span>
+          </td>
+          <td>
+            <button class="btn btn-sm btn-outline-primary" onclick="editUser('${user._id}')">
+              <i class="fas fa-edit"></i>
+            </button>
+            ${user.role !== 'admin' ? `
+              <button class="btn btn-sm btn-outline-danger" onclick="deleteUser('${user._id}')">
+                <i class="fas fa-trash"></i>
+              </button>
+            ` : ''}
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function filterUsers() {
+      const roleFilter = document.getElementById('userRoleFilter').value;
+      const search = document.getElementById('userSearch').value.toLowerCase();
+
+      let filtered = allUsers.filter(user => {
+        const matchesRole = !roleFilter || user.role === roleFilter;
+        const matchesSearch = !search || 
+          user.name.toLowerCase().includes(search) ||
+          user.email.toLowerCase().includes(search);
+        return matchesRole && matchesSearch;
+      });
+
+      renderUsers(filtered);
+    }
+
+    document.getElementById('userRoleFilter').addEventListener('change', filterUsers);
+    document.getElementById('userSearch').addEventListener('input', filterUsers);
+
+    function editUser(userId) {
+      const user = allUsers.find(u => u._id === userId);
+      if (!user) return;
+
+      document.getElementById('editUserId').value = user._id;
+      document.getElementById('editName').value = user.name;
+      document.getElementById('editEmail').value = user.email;
+      document.getElementById('editRole').value = user.role;
+      document.getElementById('editActive').value = user.active;
+      document.getElementById('editGender').value = user.gender || '';
+      document.getElementById('editRollNo').value = user.rollNo || '';
+      document.getElementById('editEmployeeId').value = user.employeeId || '';
+
+      // Show/hide fields based on role
+      const role = user.role;
+      const editClassTeacherDiv = document.getElementById('editClassTeacherDiv');
+      const editHodDiv = document.getElementById('editHodDiv');
+      const editDeanDiv = document.getElementById('editDeanDiv');
+      const editRollNoDiv = document.getElementById('editRollNoDiv');
+      const editEmployeeIdDiv = document.getElementById('editEmployeeIdDiv');
+      const editClassTeacherSelect = document.getElementById('editClassTeacherSelect');
+      const editHodSelect = document.getElementById('editHodSelect');
+      const editDeanSelect = document.getElementById('editDeanSelect');
+
+      // Reset all
+      editClassTeacherDiv.style.display = 'none';
+      editHodDiv.style.display = 'none';
+      editDeanDiv.style.display = 'none';
+      editRollNoDiv.style.display = 'none';
+      editEmployeeIdDiv.style.display = 'none';
+
+      if (role === 'student') {
+        editClassTeacherDiv.style.display = 'block';
+        editHodDiv.style.display = 'block';
+        editRollNoDiv.style.display = 'block';
+        editClassTeacherSelect.value = user.classTeacherId?._id || '';
+        editHodSelect.value = user.hodId?._id || '';
+      } else if (role === 'teacher') {
+        editDeanDiv.style.display = 'block';
+        editEmployeeIdDiv.style.display = 'block';
+        editDeanSelect.value = user.deanId?._id || '';
+        if (document.getElementById('editEmployeeIdLabel')) document.getElementById('editEmployeeIdLabel').textContent = 'Teacher ID';
+      } else if (role === 'employee') {
+        editDeanDiv.style.display = 'block';
+        editEmployeeIdDiv.style.display = 'block';
+        editDeanSelect.value = user.deanId?._id || '';
+        if (document.getElementById('editEmployeeIdLabel')) document.getElementById('editEmployeeIdLabel').textContent = 'Employee ID';
+      } else if (role === 'hod') {
+        editDeanDiv.style.display = 'block';
+        editDeanSelect.value = user.deanId?._id || '';
+        editEmployeeIdDiv.style.display = 'block';
+        if (document.getElementById('editEmployeeIdLabel')) document.getElementById('editEmployeeIdLabel').textContent = 'HOD ID';
+      } else if (role === 'dean') {
+        editEmployeeIdDiv.style.display = 'block';
+        if (document.getElementById('editEmployeeIdLabel')) document.getElementById('editEmployeeIdLabel').textContent = 'Dean ID';
+      }
+
+      // Update when role changes
+      document.getElementById('editRole').onchange = function() {
+        const newRole = this.value;
+        editClassTeacherDiv.style.display = 'none';
+        editHodDiv.style.display = 'none';
+        editDeanDiv.style.display = 'none';
+        editRollNoDiv.style.display = 'none';
+        editEmployeeIdDiv.style.display = 'none';
+        editClassTeacherSelect.value = '';
+        editHodSelect.value = '';
+        editDeanSelect.value = '';
+        
+        if (newRole === 'student') {
+          editClassTeacherDiv.style.display = 'block';
+          editHodDiv.style.display = 'block';
+          editRollNoDiv.style.display = 'block';
+        } else if (newRole === 'teacher') {
+          editDeanDiv.style.display = 'block';
+          editEmployeeIdDiv.style.display = 'block';
+          if (document.getElementById('editEmployeeIdLabel')) document.getElementById('editEmployeeIdLabel').textContent = 'Teacher ID';
+        } else if (newRole === 'employee') {
+          editDeanDiv.style.display = 'block';
+          editEmployeeIdDiv.style.display = 'block';
+          if (document.getElementById('editEmployeeIdLabel')) document.getElementById('editEmployeeIdLabel').textContent = 'Employee ID';
+        } else if (newRole === 'hod') {
+          editDeanDiv.style.display = 'block';
+          editEmployeeIdDiv.style.display = 'block';
+          if (document.getElementById('editEmployeeIdLabel')) document.getElementById('editEmployeeIdLabel').textContent = 'HOD ID';
+        } else if (newRole === 'dean') {
+          editEmployeeIdDiv.style.display = 'block';
+          if (document.getElementById('editEmployeeIdLabel')) document.getElementById('editEmployeeIdLabel').textContent = 'Dean ID';
+        }
+      };
+
+      new bootstrap.Modal(document.getElementById('editUserModal')).show();
+    }
+
+    document.getElementById('editUserForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const submitBtn = e.target.querySelector('button[type="submit"]');
+      const originalText = submitBtn.innerHTML;
+      
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Updating...';
+      
+      try {
+        const userId = document.getElementById('editUserId').value;
+        const role = document.getElementById('editRole').value;
+        const data = {
+          name: document.getElementById('editName').value,
+          email: document.getElementById('editEmail').value,
+          role: role,
+          active: document.getElementById('editActive').value === 'true',
+          gender: document.getElementById('editGender').value || null,
+          rollNo: document.getElementById('editRollNo').value || null,
+          employeeId: document.getElementById('editEmployeeId').value || null
+        };
+
+        // Add associations based on role
+        if (role === 'student') {
+          const classTeacherId = document.getElementById('editClassTeacherSelect').value;
+          const hodId = document.getElementById('editHodSelect').value;
+          if (classTeacherId) data.classTeacherId = classTeacherId;
+          if (hodId) data.hodId = hodId;
+          data.deanId = null;
+        } else if (role === 'teacher') {
+          const deanId = document.getElementById('editDeanSelect').value;
+          if (deanId) data.deanId = deanId;
+          data.classTeacherId = null;
+          data.hodId = null;
+        } else if (role === 'employee') {
+          const deanId = document.getElementById('editDeanSelect').value;
+          if (deanId) data.deanId = deanId;
+          data.classTeacherId = null;
+          data.hodId = null;
+        } else if (role === 'hod') {
+          const deanId = document.getElementById('editDeanSelect').value;
+          if (deanId) data.deanId = deanId;
+          data.classTeacherId = null;
+          data.hodId = null;
+        } else {
+          data.classTeacherId = null;
+          data.hodId = null;
+          data.deanId = null;
+        }
+
+        await apiCall(`/api/admin/users/${userId}`, {
+          method: 'PATCH',
+          body: JSON.stringify(data)
+        });
+        
+        showSuccess('User updated successfully!');
+        bootstrap.Modal.getInstance(document.getElementById('editUserModal')).hide();
+        loadDashboard();
+      } catch (err) {
+        showError(err.message || 'Failed to update user');
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = originalText;
+      }
+    });
+
+    async function deleteUser(userId) {
+      if (!confirm('Are you sure you want to delete this user?')) return;
+
+      try {
+        await apiCall(`/api/admin/users/${userId}`, { method: 'DELETE' });
+        showSuccess('User deleted successfully');
+        loadDashboard();
+      } catch (err) {
+        showError(err.message);
+      }
+    }
+
+    function linkStudent(userId, type) {
+      const user = allUsers.find(u => u._id === userId);
+      if (!user || user.role !== 'student') return;
+
+      // Open edit modal and focus on the appropriate field
+      editUser(userId);
+      
+      // Wait for modal to open, then focus on the appropriate select
+      setTimeout(() => {
+        if (type === 'teacher') {
+          document.getElementById('editClassTeacherSelect').focus();
+          document.getElementById('editClassTeacherSelect').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        } else if (type === 'hod') {
+          document.getElementById('editHodSelect').focus();
+          document.getElementById('editHodSelect').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      }, 300);
+    }
+
+    async function showNotifications() {
+      const modal = new bootstrap.Modal(document.getElementById('notificationModal'));
+      modal.show();
+      await loadNotifications();
+    }
+
+    async function loadNotifications() {
+      const listEl = document.getElementById('notificationList');
+      try {
+        const notifications = await apiCall('/api/notifications');
+        if (notifications.length === 0) {
+          listEl.innerHTML = '<p class="text-center text-muted">No notifications</p>';
+          return;
+        }
+        listEl.innerHTML = notifications.map(n => `
+          <div class="card mb-2 ${n.isRead ? '' : 'border-primary'}" data-notification-id="${n._id}" onclick="markNotificationRead('${n._id}')" style="cursor: pointer;">
+            <div class="card-body">
+              <p class="mb-1 ${n.isRead ? 'text-muted' : 'fw-bold'}">${n.message}</p>
+              <small class="text-muted">${new Date(n.createdAt).toLocaleString()}</small>
+            </div>
+          </div>
+        `).join('');
+      } catch (err) {
+        listEl.innerHTML = '<p class="text-danger">Failed to load notifications</p>';
+      }
+    }
+
+    async function markNotificationRead(id) {
+      try {
+        await apiCall(`/api/notifications/${id}/read`, { method: 'PATCH' });
+        // Update the notification in the UI immediately
+        const notificationEl = document.querySelector(`[data-notification-id="${id}"]`);
+        if (notificationEl) {
+          notificationEl.classList.remove('border-primary');
+          const messageEl = notificationEl.querySelector('p');
+          if (messageEl) {
+            messageEl.classList.remove('fw-bold');
+            messageEl.classList.add('text-muted');
+          }
+        }
+        await loadNotifications();
+        await updateNotificationCount();
+      } catch (err) {
+        showError(err.message);
+      }
+    }
+
+    async function markAllAsRead() {
+      try {
+        await apiCall('/api/notifications/read-all', { method: 'PATCH' });
+        await loadNotifications();
+        await updateNotificationCount();
+        showSuccess('All notifications marked as read');
+      } catch (err) {
+        showError(err.message);
+      }
+    }
+
+    // Initialize form to sane defaults
+    resetForm();
+    loadProfile();
+    loadDashboard();
+  </script>
+</body>
+</html>
